@@ -6,6 +6,9 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Newtonsoft.Json;
+using osu.Framework.Bindables;
+using osu.Game.Configuration;
+using osu.Game.Extensions;
 using osu.Game.Rulesets;
 
 namespace osu.Game.Skinning
@@ -36,6 +39,9 @@ namespace osu.Game.Skinning
         [JsonProperty]
         public Dictionary<string, SerialisedDrawableInfo[]> DrawableInfo { get; set; } = new Dictionary<string, SerialisedDrawableInfo[]>();
 
+        [JsonProperty]
+        public Dictionary<string, Dictionary<string, object>> Settings { get; set; } = [];
+
         [JsonIgnore]
         public IEnumerable<SerialisedDrawableInfo> AllDrawables => DrawableInfo.Values.SelectMany(v => v);
 
@@ -47,5 +53,22 @@ namespace osu.Game.Skinning
 
         public void Update(RulesetInfo? ruleset, SerialisedDrawableInfo[] components) =>
             DrawableInfo[ruleset?.ShortName ?? global_identifier] = components;
+
+        public void Update(RulesetInfo? ruleset, ISerialisableDrawableContainer skinnableContainer)
+        {
+            DrawableInfo[ruleset?.ShortName ?? global_identifier] = skinnableContainer.CreateSerialisedInfo().ToArray();
+
+            var settings = new Dictionary<string, object>();
+
+            foreach (var (_, property) in skinnableContainer.GetSettingsSourceProperties())
+            {
+                var bindable = (IBindable)property.GetValue(skinnableContainer)!;
+
+                if (!bindable.IsDefault)
+                    settings.Add(property.Name.ToSnakeCase(), bindable.GetUnderlyingSettingValue());
+            }
+
+            Settings[ruleset?.ShortName ?? global_identifier] = settings;
+        }
     }
 }
