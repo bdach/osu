@@ -455,6 +455,7 @@ namespace osu.Game.Overlays.SkinEditor
 
                 components.UnbindBindings();
                 components.BindTo(skinnableContainer.Components);
+                populateSettings();
             }
         }
 
@@ -552,6 +553,9 @@ namespace osu.Game.Overlays.SkinEditor
         private void populateSettings()
         {
             settingsSidebar.Clear();
+
+            if (getTarget(selectedTarget.Value) is SkinnableContainer skinnableContainer)
+                settingsSidebar.Add(new SkinSettingsToolbox(skinnableContainer));
 
             foreach (var component in SelectedComponents.OfType<Drawable>())
                 settingsSidebar.Add(new SkinSettingsToolbox(component));

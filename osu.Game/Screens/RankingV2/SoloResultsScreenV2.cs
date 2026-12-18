@@ -18,6 +18,7 @@ using osu.Framework.Screens;
 using osu.Framework.Threading;
 using osu.Game.Audio;
 using osu.Game.Beatmaps;
+using osu.Game.Configuration;
 using osu.Game.Extensions;
 using osu.Game.Graphics;
 using osu.Game.Graphics.Containers;
@@ -25,12 +26,14 @@ using osu.Game.Graphics.UserInterface;
 using osu.Game.Localisation;
 using osu.Game.Online;
 using osu.Game.Overlays;
+using osu.Game.Overlays.Settings;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Difficulty;
 using osu.Game.Rulesets.Mods;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Rulesets.UI;
 using osu.Game.Scoring;
+using osu.Game.Screens.Backgrounds;
 using osu.Game.Screens.Footer;
 using osu.Game.Screens.Play;
 using osu.Game.Screens.Play.Leaderboards;
@@ -89,6 +92,20 @@ namespace osu.Game.Screens.RankingV2
 
         private readonly Bindable<ExtendedResultsView?> activeExtendedView = new Bindable<ExtendedResultsView?>();
 
+        private readonly Bindable<float> backgroundDim = new BindableFloat(0.4f)
+        {
+            MinValue = 0,
+            MaxValue = 1,
+            Precision = 0.01f,
+        };
+
+        private readonly Bindable<float> backgroundBlur = new BindableFloat(0)
+        {
+            MinValue = 0,
+            MaxValue = 1,
+            Precision = 0.01f,
+        };
+
         private UserTrackingScrollContainer scroll = null!;
 
         private SkinnableContainer mainScreen = null!;
@@ -127,7 +144,11 @@ namespace osu.Game.Screens.RankingV2
                             AutoSizeAxes = Axes.Y,
                             Children =
                             [
-                                mainScreen = new SkinnableResultsContainer(),
+                                mainScreen = new SkinnableResultsContainer
+                                {
+                                    BackgroundDim = { BindTarget = backgroundDim },
+                                    BackgroundBlur = { BindTarget = backgroundBlur },
+                                },
                                 extendedView = new Container
                                 {
                                     RelativeSizeAxes = Axes.X,
@@ -219,6 +240,9 @@ namespace osu.Game.Screens.RankingV2
         {
             base.LoadComplete();
 
+            backgroundDim.BindValueChanged(_ => Scheduler.AddOnce(updateBackground));
+            backgroundBlur.BindValueChanged(_ => Scheduler.AddOnce(updateBackground), true);
+
             score.BindValueChanged(_ => updateScore(), true);
 
             // To help the user out, automatically scroll to the relevant view once the user has scrolled enough on their own.
@@ -271,6 +295,13 @@ namespace osu.Game.Screens.RankingV2
             mainScreen.Height = scaleContainer.DrawHeight;
             extendedScreenHeightEnforcer.Height = scaleContainer.DrawHeight;
         }
+
+        private void updateBackground() => ApplyToBackground(b =>
+        {
+            b.IgnoreUserSettings.Value = true;
+            b.DimWhenUserSettingsIgnored.Value = backgroundDim.Value;
+            b.BlurAmount.Value = backgroundBlur.Value * BackgroundScreenBeatmap.USER_BLUR_FACTOR;
+        });
 
         private void updateScore()
         {
@@ -527,6 +558,22 @@ namespace osu.Game.Screens.RankingV2
 
         private partial class SkinnableResultsContainer : SkinnableContainer
         {
+            [SettingSource("Background dim", "How much the background is dimmed.", SettingControlType = typeof(SettingsPercentageSlider<float>))]
+            public Bindable<float> BackgroundDim { get; } = new BindableFloat(0.4f)
+            {
+                MinValue = 0,
+                MaxValue = 1,
+                Precision = 0.01f,
+            };
+
+            [SettingSource("Background blur", "How much the background is blurred.", SettingControlType = typeof(SettingsPercentageSlider<float>))]
+            public Bindable<float> BackgroundBlur { get; } = new BindableFloat(0)
+            {
+                MinValue = 0,
+                MaxValue = 1,
+                Precision = 0.01f,
+            };
+
             public SkinnableResultsContainer()
                 : base(new GlobalSkinnableContainerLookup(GlobalSkinnableContainers.Results))
             {
